@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interaktiver Würfel: wo? · wohin? · woher?</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --card: #111831;
+      --accent: #8ec5ff;
+      --accent2: #b7f0ff;
+      --fg: #eef3ff;
+      --muted: #a7b0c7;
+      --size: clamp(140px, 28vmin, 240px);
+      --radius: 22px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; display:grid; place-items:center; gap:1rem;
+      font:16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--fg); background: radial-gradient(1200px 800px at 20% -10%, #1b2450 0%, var(--bg) 55%);
+    }
+    .wrap{ width:min(920px, 92vw); padding:24px; }
+    .card{
+      background: linear-gradient(180deg, #0f1733, var(--card));
+      border:1px solid #263055; border-radius: var(--radius);
+      box-shadow: 0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+      padding: clamp(18px, 3.2vmin, 28px);
+    }
+    h1{font-size: clamp(20px, 3.4vmin, 32px); margin:0 0 .2rem 0; letter-spacing:.2px}
+    .sub{color:var(--muted); margin:0 0 1rem 0}
+
+    .scene{ width:var(--size); height:var(--size); margin: 18px auto 12px; perspective: 900px; }
+    .cube{
+      width:100%; height:100%; position:relative; transform-style: preserve-3d;
+      transition: transform 950ms cubic-bezier(.22,.98,.24,1);
+    }
+    .face{
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      border-radius: 16px; border:1px solid #2a3766;
+      background: radial-gradient(120% 120% at 70% 30%, var(--accent2) 0%, var(--accent) 20%, #446cd6 45%, #1a2449 70%, #101735 100%);
+      box-shadow: inset 0 0 35px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.35);
+      text-shadow: 0 2px 10px rgba(0,0,0,.4);
+      font-weight: 800; font-size: clamp(22px, 3.9vmin, 34px);
+      letter-spacing:.4px;
+      user-select:none;
+    }
+    .front{ transform: translateZ(calc(var(--size)/2)); }
+    .back{ transform: rotateY(180deg) translateZ(calc(var(--size)/2)); }
+    .right{ transform: rotateY(90deg) translateZ(calc(var(--size)/2)); }
+    .left{ transform: rotateY(-90deg) translateZ(calc(var(--size)/2)); }
+    .top{ transform: rotateX(90deg) translateZ(calc(var(--size)/2)); }
+    .bottom{ transform: rotateX(-90deg) translateZ(calc(var(--size)/2)); }
+
+    .shadow{ width: calc(var(--size) * .8); height: calc(var(--size) * .16); margin: 0 auto;
+      background: radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0));
+      filter: blur(3px); transform: translateY(6px); opacity:.85;
+    }
+
+    .controls{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+    button{
+      appearance:none; border:1px solid #2a3766; background: #1a2449; color:var(--fg);
+      padding:10px 16px; border-radius:12px; font-weight:700; cursor:pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+      transition: transform .06s ease, box-shadow .2s ease, background .2s ease;
+    }
+    button:hover{ transform: translateY(-1px); background:#22306a }
+    button:active{ transform: translateY(0) scale(.99) }
+    button[disabled]{ opacity:.6; cursor:not-allowed }
+
+    .result{ text-align:center; margin-top:10px; font-size: clamp(16px, 2.4vmin, 20px); }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; background:#0e1330; border:1px solid #2a3766; padding:2px 6px; border-radius:6px }
+
+    footer{ color:var(--muted); text-align:center; margin-top:16px; font-size: .95rem }
+    a{ color:#c2dcff }
+    @media (prefers-reduced-motion: reduce){ .cube{ transition: transform 0.001s linear } }
+  </style>
+</head>
+<body>
+  <div class="wrap card" role="application" aria-label="Interaktiver Würfel für Fragewörter">
+    <h1>Interaktiver Würfel: <em>wo?</em> · <em>wohin?</em> · <em>woher?</em></h1>
+    <p class="sub">Klicke den Würfel oder nutze <span class="kbd">Leertaste</span>/<span class="kbd">Enter</span>, um zu würfeln. Ideal für Übungen mit Wechselpräpositionen.</p>
+
+    <div class="scene" aria-hidden="true">
+      <div id="cube" class="cube" tabindex="0" title="Zum Würfeln klicken oder die Leertaste drücken">
+        <!-- Wir nutzen auf dem 3D-Würfel jeweils zwei Seiten pro Kategorie -->
+        <div class="face front">wo?</div>
+        <div class="face back">wo?</div>
+        <div class="face right">wohin?</div>
+        <div class="face left">wohin?</div>
+        <div class="face top">woher?</div>
+        <div class="face bottom">woher?</div>
+      </div>
+    </div>
+    <div class="shadow" aria-hidden="true"></div>
+
+    <div class="controls">
+      <button id="rollBtn" type="button" aria-describedby="help">Würfeln</button>
+      <button id="copyBtn" type="button" title="Aktuelles Ergebnis in die Zwischenablage kopieren">Ergebnis kopieren</button>
+    </div>
+
+    <div id="result" class="result" aria-live="polite" aria-atomic="true">Bereit. 🎲</div>
+    <p id="help" class="sub" style="text-align:center">Tipp: Bei Beamer-Nutzung Bildschirm auf dunkel stellen – der Würfel ist auch aus der letzten Reihe gut lesbar.</p>
+
+    <footer>
+      <small>Steuerung: <span class="kbd">Leertaste</span>, <span class="kbd">Enter</span>, Klick/Tap. – Für faire 1/3-Chancen pro Kategorie werden die sechs Seiten paarweise genutzt.</small>
+    </footer>
+  </div>
+
+  <script>
+    (function(){
+      const cube = document.getElementById('cube');
+      const rollBtn = document.getElementById('rollBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const resultEl = document.getElementById('result');
+
+      const categories = ['wo?', 'wohin?', 'woher?'];
+      // Orientierungen, die die entsprechende Seite nach vorne bringen
+      const orientations = {
+        'wo?': [{x:0, y:0}, {x:0, y:180}],          // vorne / hinten
+        'wohin?': [{x:0, y:-90}, {x:0, y:90}],      // links / rechts
+        'woher?': [{x:90, y:0}, {x:-90, y:0}]       // oben / unten
+      };
+
+      let isRolling = false;
+      let current = {x: 0, y: 0};
+
+      function randomInt(min, max){
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function roll(){
+        if(isRolling) return;
+        isRolling = true; rollBtn.disabled = true;
+        const choice = categories[randomInt(0, categories.length - 1)];
+        const faces = orientations[choice];
+        const face = faces[randomInt(0, faces.length - 1)];
+        // Füge ganze Umdrehungen hinzu, damit die Animation abwechslungsreich ist
+        const turnsX = face.x + 360 * randomInt(2, 5);
+        const turnsY = face.y + 360 * randomInt(2, 5);
+        current = {x: turnsX, y: turnsY};
+        cube.style.transform = `rotateX(${turnsX}deg) rotateY(${turnsY}deg)`;
+        // Ergebnis nach Ende der Transition ansagen
+        const onDone = () => {
+          resultEl.textContent = `Ergebnis: ${choice}`;
+          isRolling = false; rollBtn.disabled = false;
+          cube.removeEventListener('transitionend', onDone);
+        };
+        cube.addEventListener('transitionend', onDone);
+      }
+
+      function copyResult(){
+        const text = resultEl.textContent.replace(/^Ergebnis:\s*/,'');
+        navigator.clipboard?.writeText(text).then(()=>{
+          resultEl.textContent = `Kopiert: ${text}`;
+          setTimeout(()=>{ resultEl.textContent = `Ergebnis: ${text}`; }, 900);
+        }).catch(()=>{
+          resultEl.textContent = `Ergebnis: ${text} (Kopieren nicht möglich)`;
+        });
+      }
+
+      rollBtn.addEventListener('click', roll);
+      copyBtn.addEventListener('click', copyResult);
+      cube.addEventListener('click', roll);
+
+      // Tastatursteuerung & Accessibility
+      document.addEventListener('keydown', (e)=>{
+        if(e.code === 'Space' || e.key === 'Enter'){
+          e.preventDefault(); roll();
+        }
+        // Optional: R zum Wiederholen
+        if(e.key?.toLowerCase?.() === 'r') roll();
+      });
+
+      // Fokus-Ring sichtbar machen, wenn per Tastatur navigiert wird
+      let usingKeyboard = false;
+      document.addEventListener('keydown', ()=>{ usingKeyboard = true; cube.style.outline = '2px solid #7fb7ff'; cube.style.outlineOffset = '4px'; }, {once:true});
+      cube.addEventListener('blur', ()=>{ if(usingKeyboard){ cube.style.outline='none'; } });
+
+      // Initiale Pose – etwas gedreht, damit 3D sichtbar ist
+      requestAnimationFrame(()=>{
+        cube.style.transform = 'rotateX(-18deg) rotateY(24deg)';
+      });
+    })();
+  </script>
+</body>
+</html>
